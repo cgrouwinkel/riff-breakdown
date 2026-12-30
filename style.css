@@ -33,6 +33,7 @@ button, select, input { font: inherit; color: inherit; } button { background: no
 /* choices */
 .field { background: var(--s1); border-radius: var(--r); padding: 14px; margin-bottom: 10px; } .field h3 + * { margin-top: 10px; } .field ul { color: var(--soft); font-size: 15px; }
 .seg { display: flex; background: var(--s1); border-radius: var(--r); padding: 3px; gap: 2px; } .seg button { flex: 1; min-height: 44px; padding: 4px 6px; text-align: center; font-weight: 600; font-size: 15px; border-radius: 9px; color: var(--soft); } .seg [aria-pressed=true] { background: var(--ink); color: #111; } .field .seg { background: var(--bg); }
+.field .seg + .stack { margin-top: 10px; } .lines { display: grid; gap: 8px; } .field .line { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 10px; } .field .line > * { margin: 0; }
 .tempo { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; text-align: center; } .tempo output { font-size: 48px; line-height: 1; font-weight: 700; font-stretch: 108%; } .tempo button { height: 56px; background: var(--s2); border-radius: var(--r); font-size: 26px; text-align: center; }
 input[type=text] { background: var(--bg) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; }
 

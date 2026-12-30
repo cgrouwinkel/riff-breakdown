@@ -35,12 +35,13 @@ export async function analyse(L, blob, step, stopped = () => false) {
   const from = L.start !== null ? L.start - 0.12 : (L.from ?? 0), to = L.to ?? L.length; if (L.start !== null && L.start > 3) L.strings = checkStrings(x, ticks[0], L.tuning);
   L.play = [Math.max(0, from - (L.start !== null ? 0.5 : 0)), to]; let look = null, area = L.area ?? null;
   if (L.corners) {
-    step('hand', 0); const { watch, lookup } = await import('./hand.js'), v = await loadVideo(blob), first = gestures(p, x, { from, to, low: Math.min(...L.tuning) }).events, times = []; first.forEach((e, i) => { const len = Math.min(e.end, first[i + 1]?.t ?? 1e9) - e.t; times.push(e.t + Math.min(0.05, len * 0.35)); if (len > 0.13) times.push(e.t + Math.min(0.15, len * 0.7)); }); for (let t = from; t < Math.min(to, L.length - 0.1); t += 0.3) times.push(t); times.sort((a, b) => a - b); const few = times.filter((t, i) => t < L.length - 0.05 && (!i || t - times[i - 1] > 0.045));
+    step('hand', 0); const { watch, lookup } = await import('./hand.js'), v = await loadVideo(blob), first = gestures(p, x, { from, to, low: Math.min(...L.tuning), hand: handOf(L) }).events, times = []; first.forEach((e, i) => { const len = Math.min(e.end, first[i + 1]?.t ?? 1e9) - e.t; times.push(e.t + Math.min(0.05, len * 0.35)); if (len > 0.13) times.push(e.t + Math.min(0.15, len * 0.7)); }); for (let t = from; t < Math.min(to, L.length - 0.1); t += 0.3) times.push(t); times.sort((a, b) => a - b); const few = times.filter((t, i) => t < L.length - 0.05 && (!i || t - times[i - 1] > 0.045));
     const neck = new Neck(L.corners, L.fret), w = await watch(v, few, neck, L.markAt, { step: (s) => step('hand', s), stopped, clear: L.clear }); letGo(v); if (!w) return null; L.frames = w.frames; L.moves = neck.moves.map((m) => ({ t: +m.t.toFixed(3), m: m.m.map((q) => +q.toFixed(4)) })); L.lost = w.lost; look = lookup(w.frames);
     const f = w.frames.flatMap((q) => q.reach ? q.reach.map((r, c) => (r > 1.5 ? (c + 0.5) / 4 : null)).filter((c) => c !== null) : []); if (f.length > 20) area = median(f); L.seen = w.frames.filter((q) => q.tips && q.agree !== false).length / w.frames.length; for (const q of w.frames) if (q.agree === false) { q.tips = null; q.off = true; } L.area = area;
   }
-  step('tab', 0.2); await new Promise((r) => setTimeout(r, 20)); L.riff = readRiff(p, x, { tuning: L.tuning, bpm: L.asked, start: L.start, from, to, look, area }); if (L.frames && !L.debug) for (const f of L.frames) delete f.reach;
+  step('tab', 0.2); await new Promise((r) => setTimeout(r, 20)); L.riff = readRiff(p, x, { tuning: L.tuning, bpm: L.asked, start: L.start, from, to, look, area, hand: handOf(L) }); if (L.frames && !L.debug) for (const f of L.frames) delete f.reach;
   judge(L); step('tab', 1); return L;
 }
-export function judge(L) { L.problems = findProblems(L.riff, L.frames ?? null, L.asked ?? null); L.plan = makePlan(L.riff, L.problems, L.asked ?? null); return L; }
+export const handOf = (L) => L.hand ?? 'fingers';
+export function judge(L) { L.problems = findProblems(L.riff, L.frames ?? null, L.asked ?? null, handOf(L)); L.plan = makePlan(L.riff, L.problems, L.asked ?? null, handOf(L)); return L; }
 export const neckOf = (L) => { if (!L.corners) return null; const n = new Neck(L.corners, L.fret); n.moves = L.moves ?? []; return n; };

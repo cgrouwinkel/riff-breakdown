@@ -12,31 +12,34 @@ const sum = (l) => l.reduce((a, b) => a + b, 0);
 
 /* ---------- 1. gestures ---------- */
 /** One entry for each pluck or strum, with how it was played. x: mono sound at 22050 Hz. */
-export function gestures(p, x, { from = 0, to = 1e9, low = 38, look = null } = {}) {
+export function gestures(p, x, { from = 0, to = 1e9, low = 38, look = null, hand = 'pick' } = {}) {
+  const fingers = hand === 'fingers'; // a fingertip starts a note more softly than a pick, and rolls its chords
   const tr = attackTrack(x), raw = listen(p, low).map((n) => { const r = refine(tr, n.t); return { ...n, t: r.t, rise: r.rise }; }).filter((n) => n.t >= from && n.t < to && n.end - n.t > 0.03).sort((a, b) => a.t - b.t || a.midi - b.midi);
   // plucks: notes that start together
-  let ev = []; for (const n of raw) { const g = ev.at(-1); if (g && n.t - g.t < 0.045 && !g.notes.some((m) => m.midi === n.midi)) { g.notes.push(n); g.rise = Math.max(g.rise, n.rise); } else ev.push({ t: n.t, rise: n.rise, notes: [n] }); }
+  let ev = []; for (const n of raw) { const g = ev.at(-1); if (g && n.t - g.t < (fingers ? 0.065 : 0.045) && !g.notes.some((m) => m.midi === n.midi)) { g.notes.push(n); g.rise = Math.max(g.rise, n.rise); } else ev.push({ t: n.t, rise: n.rise, notes: [n] }); }
   for (const g of ev) { // two neighbours a semitone or two apart in one pluck are one note sliding in
     if (g.notes.length === 2 && Math.abs(g.notes[0].midi - g.notes[1].midi) <= 2) { const [a, b] = g.notes; g.notes = [a.end - a.t > b.end - b.t ? a : b]; }
   }
-  const picks = median(ev.filter((g) => g.rise > 9).map((g) => g.rise)) || 20;
-  const one = (g) => g.notes.length === 1, top1 = (g) => g.notes[0].midi, weak = (g) => g.rise < Math.max(6, picks * 0.5); const out = [];
+  if (fingers) ev = ev.filter((g, i) => { const n = ev[i + 1]; return !(n && n.t - g.t < 0.09 && g.notes.every((q) => n.notes.some((r) => r.midi === q.midi))); }); // one soft start heard twice
+  const clear = ev.filter((g) => g.rise > (fingers ? 5 : 9)).map((g) => g.rise), picks = median(clear) || (fingers ? 12 : 20);
+  const one = (g) => g.notes.length === 1, top1 = (g) => g.notes[0].midi, weak = (g) => g.rise < (fingers ? Math.max(3, picks * 0.35) : Math.max(6, picks * 0.5)); const out = [];
   for (let i = 1; i < ev.length - 1; i++) { const a = ev[i - 1], b = ev[i], c = ev[i + 1]; if (![a, b, c].every(one)) continue; const u = top1(b) - top1(a), w = top1(c) - top1(b); if (u && w && Math.sign(u) === Math.sign(w) && Math.abs(u + w) <= 12 && weak(b) && weak(c) && c.t - b.t < 0.13 && c.t - a.t < 0.6) { ev.splice(i, 1); i--; } } // steps on the way of one slide or bend
   ev = ev.filter((g, i) => { const n = ev[i + 1], a = ev[i - 1]; return !(g.rise < 4 && ((n && n.t - g.t < 0.2 && g.notes.every((q) => n.notes.some((r) => r.midi === q.midi))) || !a || !one(g) || Math.abs(top1(g) - Math.max(...a.notes.map((q) => q.midi))) > 12)); }); // heard before it was plucked
   const moved = (t1, t2) => { const p = look?.(t1, t1 + 0.12), q = look?.(t2, t2 + 0.1); if (!p || !q) return null; if (p.tips && q.tips) return median(q.tips.map((c, i) => c.fret - p.tips[i].fret)); if (p.reach && q.reach) { const f = (r) => { const l = r.map((v, c) => (v > 1.5 ? c / 4 : null)).filter((v) => v !== null); return l.length ? median(l) : null; }, a = f(p.reach), b = f(q.reach); return a === null || b === null ? null : b - a; } return null; };
   for (const g of ev) {
     const m = g.notes.map((n) => n.midi).sort((a, b) => a - b), e = { t: g.t, end: Math.max(...g.notes.map((n) => n.end)), midi: m, power: Object.fromEntries(g.notes.map((n) => [n.midi, n.v + n.body])), tech: [], rise: g.rise, heard: Math.min(...g.notes.map((n) => 0.5 * n.v + 0.5 * n.body)), picked: true }, a = out.at(-1);
     if (a && one(g) && a.midi.length === 1 && e.t - a.end < 0.05 && e.t - a.t > 0.02) {
-      const d = m[0] - a.top, soft = weak(g);
-      if (d && Math.abs(d) <= 12 && (soft || (e.t - a.t < 0.09 && Math.abs(d) <= 3 && g.rise < picks * 0.8))) {
+      const d = m[0] - a.top, soft = weak(g), maybe = fingers && !soft && g.rise < picks * 0.75; // with fingers, a middling start only counts as a slide if the pitch is seen gliding
+      if (d && Math.abs(d) <= 12 && (soft || maybe || (e.t - a.t < 0.09 && Math.abs(d) <= 3 && g.rise < picks * 0.8))) {
         const line = pitchTrack(x, Math.max(a.t + 0.01, e.t - 0.25), Math.min(e.end, e.t + 0.2), a.top, d < 0 ? -d + 1.6 : 1.6, d > 0 ? d + 1.6 : 1.6), s = Math.sign(d);
         const leave = line.findLast?.((q) => q.st !== null && q.t < e.t + 0.12 && Math.abs(q.st) < 0.3), reach = line.find((q) => q.st !== null && q.t > (leave?.t ?? 0) && Math.abs(q.st - d) < 0.3), gap = leave && reach ? reach.t - leave.t : 0;
         const inside = line.filter((q) => q.st !== null && leave && reach && q.t > leave.t && q.t < reach.t), steps = inside.length ? inside.filter((q) => Math.abs(q.st - Math.round(q.st)) < 0.16).length / inside.length : 0;
         const glide = gap > 0.035 && inside.length >= 3;
         const went = glide ? moved(a.t, e.t + 0.08) : null, pushed = went !== null ? went < d * 0.45 : a.top >= 59 || gap > 0.1;
-        if (glide && s > 0 && d <= 3 && a.top >= 50 && steps < 0.6 && pushed && !a.tech.includes('slide')) { a.tech.push('bend'); a.bendTo = d; a.end = e.end; a.peakAt = e.t; continue; }
+        const joined = !maybe || (glide && steps < 0.6 && Math.abs(d) <= 7);
+        if (joined && glide && s > 0 && d <= 3 && a.top >= 50 && steps < 0.6 && pushed && !a.tech.includes('slide')) { a.tech.push('bend'); a.bendTo = d; a.end = e.end; a.peakAt = e.t; continue; }
         if (a.tech.includes('bend') && s < 0 && soft && a.bendTo && Math.abs(a.top - m[0]) <= a.bendTo) { a.end = e.end; a.release = true; continue; } // let the bend back down
-        e.picked = false; e.tech.push(glide || Math.abs(d) > 5 ? 'slide' : d > 0 ? 'hammer' : 'pull');
+        if (joined) e.picked = false, e.tech.push(glide || Math.abs(d) > 5 ? 'slide' : d > 0 ? 'hammer' : 'pull');
       } else if (d === 0 && soft) { a.end = Math.max(a.end, e.end); continue; } // the same note still ringing
     }
     if (a && a.end > e.t && a.midi.length === 1 && one(g)) a.end = Math.min(a.end, Math.max(e.t, a.t + 0.03));
@@ -53,7 +56,7 @@ export function gestures(p, x, { from = 0, to = 1e9, low = 38, look = null } = {
   }
   const off = tuningOffset(out.map((e) => e.line)); for (const e of out) { for (const q of e.line) if (q.st !== null) q.st -= off; shape(e); }
   const falls = out.filter((e) => e.fall !== null).map((e) => e.fall); const muteAll = median(falls) > 11;
-  for (const e of out) { if (e.fall !== null && e.fall > 8 && e.top <= 57) e.tech.push('mute'); if (e.clear < 0.25 && e.purity < 0.8 && e.end - e.t < 0.12) e.dead = true; }
+  for (const e of out) { if (e.fall !== null && e.fall > 8 && e.top <= 57) { e.tech.push('mute'); if (fingers && !e.picked && e.tech.some((t) => t === 'hammer' || t === 'pull')) { e.tech = e.tech.filter((t) => t !== 'hammer' && t !== 'pull'); e.picked = true; } } if (e.clear < 0.25 && e.purity < 0.8 && e.end - e.t < 0.12) e.dead = true; }
   return { events: out, offset: off, attack: tr, picks, muteAll };
 }
 /** Bends and vibrato from the pitch line of one note. */
@@ -136,8 +139,8 @@ export function snap(events, bpm, zero) {
 export const place = (e, per = 4) => { const bar = Math.floor(e.beat / per + 1e-6); return { bar, at: e.beat - bar * per }; };
 
 /** All of it: sound in, tab out. */
-export function readRiff(p, x, { tuning = TUNINGS['Drop D'], bpm = null, start = null, from = 0, to = 1e9, look, per = 4, area = null } = {}) {
-  const g = gestures(p, x, { from, to, low: Math.min(...tuning), look }), at = placeNotes(g.events, tuning, look ?? undefined, {}, area), beat = findBeat(g.events, bpm, start); snap(g.events, beat.bpm, beat.zero);
+export function readRiff(p, x, { tuning = TUNINGS['Drop D'], bpm = null, start = null, from = 0, to = 1e9, look, per = 4, area = null, hand = 'pick' } = {}) {
+  const g = gestures(p, x, { from, to, low: Math.min(...tuning), look, hand }), at = placeNotes(g.events, tuning, look ?? undefined, {}, area), beat = findBeat(g.events, bpm, start); snap(g.events, beat.bpm, beat.zero);
   const notes = g.events.map((e, i) => [e, i]).filter(([, i]) => at[i].set.length).map(([e, i], id) => ({ id, t: +e.t.toFixed(3), end: +e.end.toFixed(3), beat: e.beat, late: Math.round(e.late), tech: [...new Set(e.tech)], picked: e.picked, level: +e.level.toFixed(1), fall: e.fall === null ? null : +e.fall.toFixed(1), clear: +e.clear.toFixed(2), purity: +e.purity.toFixed(3), dead: !!e.dead, bend: e.bend ?? null, vib: e.vib ?? null, line: e.line.map((q) => [+q.t.toFixed(2), q.st === null ? null : +q.st.toFixed(2)]),
     at: at[i].set.map((c) => ({ string: c.s, fret: c.f, finger: c.g, midi: c.m })), doubt: doubts(e, at[i], !!look) }));
   return { notes, bpm: beat.bpm, zero: +beat.zero.toFixed(3), per, tuning, offset: +(g.offset * 100).toFixed(0), picks: g.picks };
