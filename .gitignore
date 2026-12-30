@@ -1,0 +1,6 @@
+.netlify
+node_modules
+dev/public
+dev/data/*
+!dev/data/example.json
+!dev/data/example_corners.json

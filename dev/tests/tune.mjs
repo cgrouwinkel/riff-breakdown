@@ -1,0 +1,7 @@
+import { load, truth, match, SOLO, COMP } from './lib.mjs'; import * as S from '../public/js/sound.js';
+const D = [...SOLO, ...COMP].map((n) => { const d = load(n); return { n, d, tr: S.attackTrack(d.x), want: truth(n), solo: SOLO.includes(n) }; });
+const score = (K) => { const r = {}; for (const s of [true, false]) { let P = 0, G = 0, W = 0; for (const x of D) if (x.solo === s) { const got = S.hear(x.d, 40, K).map((g) => ({ ...g, t: g.t + 0.005 })), m = match(got, x.want, 0.06); P += m.pairs.length; G += got.length; W += x.want.length; } r[s ? 'solo' : 'comp'] = { p: P / G, r: P / W, f: 2 * P / (G + W) }; } r.s = r.solo.f + r.comp.f; return r; };
+let K = { ...S.TUNE }, best = score(K); const opt = { on: [0.35, 0.4, 0.45, 0.5, 0.55], mate: [0.15, 0.2, 0.25, 0.3], over: [0.5, 0.6, 0.7, 0.85], overBody: [0.3, 0.4, 0.5, 0.6], was: [0.3, 0.45, 0.6], wasV: [0.45, 0.5, 0.6, 0.7], reV: [0.2, 0.3, 0.4], weak: [0.3, 0.4, 0.5], weakV: [0, 0.1, 0.2] };
+const say = (r) => `solo p${(r.solo.p * 100).toFixed(0)} r${(r.solo.r * 100).toFixed(0)} f${(r.solo.f * 100).toFixed(1)} | chords p${(r.comp.p * 100).toFixed(0)} r${(r.comp.r * 100).toFixed(0)} f${(r.comp.f * 100).toFixed(1)}`;
+console.log('start', say(best)); for (let round = 0; round < 3; round++) for (const [k, l] of Object.entries(opt)) for (const v of l) { const t = { ...K, [k]: v }, r = score(t); if (r.s > best.s + 0.0005) { best = r; K = t; } }
+console.log('best', say(best), JSON.stringify(K));
