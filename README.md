@@ -8,6 +8,7 @@ The app is plain HTML, CSS and ES modules in the root of this repo. There is no 
 | --- | --- |
 | `js/` | The app. `sound.js` hears notes, `notes.js` works out string, fret and finger, `hand.js` and `neck.js` watch the picture, `coach.js` writes the fixes and the plan, `draw.js` draws on the video |
 | `ear/`, `hand/` | The note model and the hand model |
+| `guitar-map/` | A separate small page: note finder, multi-finger strumming and saved licks. It shares nothing with the app |
 | `demo/` | The example lesson, drawn and played by a computer |
 | `dev/` | Tests and tools, not used by the app |
 

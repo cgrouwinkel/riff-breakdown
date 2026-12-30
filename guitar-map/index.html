@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guitar map</title>
+<meta name="description" content="Pick a song, see where its notes live on the neck, strum with several fingers and save the good spots.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a8fdc">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guitar map">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Istok+Web:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<svg id="sky" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="s1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a86d8"/><stop offset=".45" stop-color="#3fc0f7"/><stop offset=".8" stop-color="#c9f4ff"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="r1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#eaffff" stop-opacity=".6"/><stop offset="1" stop-color="#b6ff7a" stop-opacity=".1"/></linearGradient>
+    <linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fe3c0"/><stop offset="1" stop-color="#3dbb8c"/></linearGradient>
+    <linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6f24a"/><stop offset=".35" stop-color="#7bd11f"/><stop offset="1" stop-color="#2f9208"/></linearGradient>
+    <linearGradient id="h3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6ea2d"/><stop offset=".4" stop-color="#58b80f"/><stop offset="1" stop-color="#1f7604"/></linearGradient>
+    <radialGradient id="bub" cx=".5" cy=".5" r=".5"><stop offset=".6" stop-color="#fff" stop-opacity=".06"/><stop offset=".88" stop-color="#d9fbff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></radialGradient>
+    <g id="b"><circle r="50" fill="url(#bub)"/><path d="M-34-14A37 37 0 0 1-6-37Q-20-24-34-14Z" fill="#fff" opacity=".9"/><ellipse cx="20" cy="30" rx="13" ry="5" transform="rotate(-32 20 30)" fill="#fff" opacity=".5"/></g>
+  </defs>
+  <path fill="url(#s1)" d="M0 0H1200V900H0Z"/>
+  <circle cx="930" cy="120" r="330" fill="url(#sun)"/>
+  <path fill="url(#r1)" d="M-40 420C240 180 520 520 820 300S1180 190 1260 150V215C1130 270 1040 300 860 385S320 420-40 540Z"/>
+  <path fill="url(#r1)" opacity=".7" d="M-40 560C220 400 470 620 760 470S1120 330 1260 330V365C1080 390 980 450 800 535S260 560-40 640Z"/>
+  <path fill="url(#h1)" d="M0 730C180 640 330 700 520 690S900 610 1200 700V900H0Z"/>
+  <path fill="url(#h2)" d="M0 800C260 690 520 720 760 770S1080 800 1200 750V900H0Z"/>
+  <path fill="#fff" opacity=".28" d="M60 782C280 706 500 726 700 764 500 742 290 740 60 800Z"/>
+  <path fill="url(#h3)" d="M0 870C300 800 560 860 820 830S1100 800 1200 830V900H0Z"/>
+  <g class="up"><use href="#b" transform="translate(110 300) scale(1.1)"/><use href="#b" transform="translate(1090 470) scale(1.5)"/><use href="#b" transform="translate(690 90) scale(.6)"/></g>
+  <g class="up two"><use href="#b" transform="translate(300 130) scale(.5)"/><use href="#b" transform="translate(1010 640) scale(.55)"/><use href="#b" transform="translate(60 620) scale(.7)"/><use href="#b" transform="translate(540 600) scale(.35)"/></g>
+</svg>
+
+<header>
+  <h1>Guitar map</h1>
+  <nav class="pills" id="songs" aria-label="Song"></nav>
+</header>
+
+<main>
+  <section class="glass" id="other" hidden>
+    <p>Hum the note where the song feels finished. Which one is it?</p>
+    <div class="keys" id="keys"></div>
+    <div class="row"><button id="sad">Sounds moody</button><button id="happy">Sounds happy</button></div>
+  </section>
+
+  <section class="glass" aria-label="Guitar neck">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Mode"><button id="mFind">Find notes</button><button id="mStrum">Strum</button></div>
+      <p id="where"></p>
+      <button id="flip" class="small">Flip strings</button>
+    </div>
+
+    <div id="find">
+      <div class="neck" id="neck"><div class="grid" id="grid"></div></div>
+      <div class="under">
+        <p><b class="tag home">Home</b> feels finished. <b class="tag bend">↑</b> is good to bend.</p>
+        <div class="row" id="bends"></div>
+      </div>
+    </div>
+
+    <div id="jam" hidden>
+      <div class="pads" id="pads" role="group" aria-label="Chord"></div>
+      <div class="stage" id="stage" tabindex="0" role="application" aria-label="Playable guitar. Keys 1 to 6 pluck a string, space strums."></div>
+      <div class="under">
+        <p id="how"></p>
+        <div class="row"><button id="keepit">Save last strum</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="glass dock">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-lick" aria-controls="lick">My lick</button><button role="tab" id="t-saved" aria-controls="saved">Saved</button><button role="tab" id="t-chords" aria-controls="chords">Chords</button><button role="tab" id="t-plan" aria-controls="plan">Practice</button>
+    </div>
+    <p id="say" role="status"></p>
+
+    <div role="tabpanel" id="lick" aria-labelledby="t-lick">
+      <p id="trail"></p>
+      <div class="row"><button id="play">Play</button><button id="strum">Strum</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
+      <div class="row"><input id="name" maxlength="60" aria-label="Name for this spot" placeholder="Name it, like sad Sultans lick" autocomplete="off"><button id="save" class="go">Save</button></div>
+    </div>
+
+    <div role="tabpanel" id="saved" aria-labelledby="t-saved" hidden>
+      <p id="none">Nothing saved yet. When you find something good, tap those notes on the neck, name it and save it.</p>
+      <ul id="list"></ul>
+      <div class="row"><button id="send">Send to another device</button><button id="bring">Bring in a link</button></div>
+      <div class="row" id="paste" hidden><input id="link" aria-label="Link with saved spots" placeholder="Paste your spots link here" autocomplete="off"><button id="add" class="go">Add</button></div>
+      <p class="fine">Spots are saved on this device only. Add this page to your Home Screen before you start saving, because Safari can clear a site you haven't opened for a week.</p>
+    </div>
+
+    <div role="tabpanel" id="chords" aria-labelledby="t-chords" hidden>
+      <dl id="prog"></dl>
+      <p id="tip"></p>
+      <div class="cg" id="cg"></div>
+      <p class="fine">Tap a chord to hear it. The thickest string is on the left. 1 is your index finger, 4 is your pinky.</p>
+      <details id="det"><summary>The eight to learn first</summary>
+        <div class="cg" id="eight"></div>
+        <p>E and Em are one finger apart, and that's the whole difference between major and minor. Slide the F shape up for more: fret 3 is G, 5 is A, 7 is B, 8 is C, 10 is D.</p>
+      </details>
+    </div>
+
+    <div role="tabpanel" id="plan" aria-labelledby="t-plan" hidden>
+      <ol>
+        <li><b>5 min: switch</b><span id="p1"></span></li>
+        <li><b>5 min: sing and find</b><span>Sing a note, guess where it is in the shape, then play it. Wrong guesses teach you the spots.</span></li>
+        <li><b>5 min: loop</b><span id="p3"></span></li>
+      </ol>
+      <p>Found something good? Save it before you put the guitar down.</p>
+    </div>
+  </section>
+</main>
+<script src="app.js?v=1"></script>
+</body>
+</html>
