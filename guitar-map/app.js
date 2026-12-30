@@ -19,32 +19,38 @@ const label=p=>{const[s,f]=sf(p);return S[s]+' string, fret '+f},short=p=>{const
 const valid=p=>/^[0-5]:([0-9]|1[0-9]|2[0-2])$/.test(p);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
-let st={song:'sultans',key:9,happy:false,trail:[],name:'',edit:null,mode:'find',flip:false,tab:'lick',pad:''},spots=[],gone=null,msg='';
+let st={song:'sultans',key:9,happy:false,trail:[],name:'',edit:null,mode:'find',flip:false,tab:'lick',pad:'',tone:50},spots=[],gone=null,msg='';
 
 /* ---------- sound: a plucked string per note, one voice per guitar string ---------- */
-let ac=null,out=null;const cache={},V={};
+let ac=null,out=null,knob=null;const bright=()=>700*2**(st.tone/100*3.3);const cache={},V={};
 const audio=()=>{
  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   ac=new A({latencyHint:'interactive'});
   out=ac.createGain();out.gain.value=.5;
   const lp=ac.createBiquadFilter(),cmp=ac.createDynamicsCompressor(),wet=ac.createGain(),room=ac.createConvolver();
-  lp.type='lowpass';lp.frequency.value=5200;wet.gain.value=.16;
+  lp.type='lowpass';lp.frequency.value=bright();lp.Q.value=.5;knob=lp;wet.gain.value=.12;
   const n=Math.round(ac.sampleRate*1.1),ir=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3}
   room.buffer=ir;out.connect(lp);lp.connect(cmp);lp.connect(room).connect(wet).connect(cmp);cmp.connect(ac.destination)}
  if(ac.state!=='running')ac.resume().catch(()=>{});
  return ac};
 for(const e of['touchend','click','keydown'])addEventListener(e,()=>{if(ac&&ac.state!=='running')audio()},{passive:true});
-const tone=m=>{if(cache[m])return cache[m];const sr=ac.sampleRate,f=440*2**((m-69)/12),n=Math.round(sr/f-.5),b=ac.createBuffer(1,Math.round(sr*2.8),sr),d=b.getChannelData(0);let q=0;
- for(let i=0;i<n;i++){q=.5*q+.5*(Math.random()*2-1);d[i]=q}
- for(let i=n;i<d.length;i++)d[i]=.9986*.5*(d[i-n]+(i>n?d[i-n-1]:0));
- return cache[m]={b,r:f/(sr/(n+.5))}};
+/* a soft finger pluck: mostly a bent-string shape with a little noise, and highs that fade sooner than lows */
+const tone=m=>{if(cache[m])return cache[m];const sr=ac.sampleRate,f=440*2**((m-69)/12),n=Math.round(sr/f),b=ac.createBuffer(1,Math.round(sr*3),sr),d=b.getChannelData(0);
+ const ring=10**(-3/(f*Math.max(2.8,6.5-(m-40)*.09))),w=m<52?2:1,pos=.16;let q=0,top=0;
+ for(let i=0;i<n;i++){const x=i/n;q=.7*q+.3*(Math.random()*2-1);d[i]=.8*(x<pos?x/pos:(1-x)/(1-pos))-.4+q*.55}
+ const e=d.slice(0,n);for(let i=0;i<n;i++)d[i]=(e[(i+n-1)%n]+2*e[i]+e[(i+1)%n])/4;
+ const c=d.slice(0,n);let mean=0;for(const v of c)mean+=v/n;for(let i=0;i<n;i++)d[i]=c[i]-mean;
+ for(let i=n;i<d.length;i++){const k=i-n-w;d[i]=ring*(.25*(k<0?d[k+n]:d[k])+.5*d[i-n]+.25*d[i-n+w])}
+ for(let i=0;i<n*2;i++)top=Math.max(top,Math.abs(d[i]));for(let i=0;i<d.length;i++)d[i]*=.85/top;
+ return cache[m]={b,r:f*n/sr}};
 const hush=(v,t,len=.03)=>{try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,len/3);v.src.stop(t+len*2)}catch{}};
 /* m: note, s: which string (so a new pluck stops the old one), up: bend in half steps */
-const pluck=(m,{at=0,up=0,s=null,g=.8}={})=>{if(!audio())return;const{b,r}=tone(m),src=ac.createBufferSource(),gn=ac.createGain(),t=ac.currentTime+at;
+const pluck=(m,{at=0,up=0,s=null,g=.8}={})=>{if(!audio())return;const{b,r}=tone(m),src=ac.createBufferSource(),gn=ac.createGain(),lf=ac.createBiquadFilter(),t=ac.currentTime+at;
+ lf.type='lowpass';lf.Q.value=.4;lf.frequency.value=1100+3600*g;
  src.buffer=b;src.playbackRate.setValueAtTime(r,t);
  if(up){src.playbackRate.setValueAtTime(r,t+.3);src.playbackRate.linearRampToValueAtTime(r*2**(up/12),t+.7)}
- gn.gain.setValueAtTime(g,t);gn.gain.setTargetAtTime(0,t+1.7,.3);src.connect(gn).connect(out);src.start(t);src.stop(t+2.75);
+ gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(g,t+.005);gn.gain.setTargetAtTime(0,t+1.9,.3);src.connect(lf).connect(gn).connect(out);src.start(t);src.stop(t+2.75);
  const v={src,g:gn,m,r,t};if(s!=null){if(V[s])hush(V[s],t);V[s]=v}return v};
 const play=t=>t.forEach((p,i)=>pluck(midi(p),{at:i*.36})),strum=t=>[...t].sort((a,b)=>midi(a)-midi(b)).forEach((p,i)=>pluck(midi(p),{at:i*.035,g:.6}));
 const oneEach=t=>t.length>1&&new Set(t.map(p=>p[0])).size===t.length;
@@ -148,6 +154,8 @@ $('pads').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();co
  for(let s=0;s<6;s++){const v=V[s],a=at(s);if(v&&(!a||OPEN[s]+a.f+capo()!==v.m))hush(v,ac.currentTime,.09)}};
 $('keepit').onclick=()=>{st.trail=last.n.slice().sort((a,b)=>midi(a)-midi(b));st.edit=null;msg='Got it. Name it and save it.';tab('lick');marks();$('name').scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'})};
 $('keepit').disabled=true;
+$('tone').oninput=e=>{st.tone=+e.target.value;if(knob)knob.frequency.setTargetAtTime(bright(),ac.currentTime,.02);keep()};
+$('tone').onchange=()=>strum(chord()?[0,1,2,3,4,5].filter(at).map(s=>s+':'+(at(s).f+capo())):['4:'+spot().box,'2:'+spot().box,'1:'+spot().box]);
 $('grid').onclick=e=>{const c=e.target.closest('.f');if(!c)return;const p=c.dataset.p,m=midi(p);pluck(m);
  if(st.trail.length<32)st.trail.push(p);
  const twin=cells.filter(x=>x.dataset.p!==p&&midi(x.dataset.p)===m).map(x=>short(x.dataset.p));
@@ -199,7 +207,7 @@ $('eight').innerHTML=EIGHT.map(pic).join('');
 const o=read('guitar-map',{});
 if(o.song==='other'||SONGS.some(s=>s.id===o.song))st.song=o.song;
 if(Number.isInteger(o.key)&&o.key>=0&&o.key<12)st.key=o.key;
-st.happy=!!o.happy;st.flip=!!o.flip;st.mode=o.mode==='strum'?'strum':'find';st.pad=String(o.pad||'');
+st.happy=!!o.happy;st.flip=!!o.flip;st.mode=o.mode==='strum'?'strum':'find';st.pad=String(o.pad||'');if(o.tone>=0&&o.tone<=100)st.tone=+o.tone;$('tone').value=st.tone;
 if(Array.isArray(o.trail))st.trail=o.trail.filter(p=>typeof p==='string'&&valid(p)).slice(0,32);
 st.name=String(o.name||'').slice(0,60);st.edit=typeof o.edit==='string'?o.edit:null;
 spots=clean(read('guitar-map-spots',[]));$('name').value=st.name;

@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Istok+Web:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <svg id="sky" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -72,7 +72,7 @@
       <div class="stage" id="stage" tabindex="0" role="application" aria-label="Playable guitar. Keys 1 to 6 pluck a string, space strums."></div>
       <div class="under">
         <p id="how"></p>
-        <div class="row"><button id="keepit">Save last strum</button></div>
+        <div class="row"><label class="knob">Warm <input type="range" id="tone" min="0" max="100" value="50" aria-label="Tone, from warm to bright"> Bright</label><button id="keepit">Save last strum</button></div>
       </div>
     </div>
   </section>
@@ -118,6 +118,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
